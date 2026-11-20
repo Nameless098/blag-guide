@@ -1,0 +1,44 @@
+# === Android Studio & Gradle ===
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+bin/
+gen/
+out/
+.gradle/
+build/
+*/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+.navigation/
+*.iml
+.idea/
+
+# Ключи подписи приложения
+*.jks
+*.keystore
+
+# === Java Backend (Spring Boot / Maven) ===
+target/
+*/target/
+.mvn/timing.properties
+*.log
+
+# Локальные конфиги и пароли (ВАЖНО: не сливайте пароли от БД!)
+.env
+*.env
+application-local.yml
+application-local.properties
+
+# Загруженные пользователями фото на тестах
+uploads/
+*/uploads/
+
+# === Системные файлы ОС ===
+.DS_Store
+Thumbs.db
+desktop.ini
