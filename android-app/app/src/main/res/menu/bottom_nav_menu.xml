@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_places"
+        android:icon="@drawable/ic_places"
+        android:title="Места" />
+    <item
+        android:id="@+id/nav_map"
+        android:icon="@drawable/ic_map"
+        android:title="Карта" />
+    <item
+        android:id="@+id/nav_routes"
+        android:icon="@drawable/ic_routes"
+        android:title="Маршруты" />
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_profile"
+        android:title="Профиль" />
+</menu>
