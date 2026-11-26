@@ -29,7 +29,6 @@
 
 ## Полезные ссылки и документы
 
-- Регламент учебной практики: [practice-plan.md](practice-plan.md)
 - Почему пишем на Java и osmdroid: [docs/ADR-001.md](docs/ADR-001.md)
 - Макеты экранов и Figma: [docs/MOCKUPS.md](docs/MOCKUPS.md)
 - Как работаем с доской и Git: [docs/ROADMAP_GUIDE.md](docs/ROADMAP_GUIDE.md)
