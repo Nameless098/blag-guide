@@ -19,7 +19,7 @@
 
 ## На чём пишем и почему
 
-Мы начали проект на **Java + XML + osmdroid**, поэтому остаёмся на этом стеке (обоснование для преподавателя лежит в [docs/adr/ADR-001.md](docs/adr/ADR-001.md)):
+Мы начали проект на **Java + XML + osmdroid**, поэтому остаёмся на этом стеке (обоснование для преподавателя лежит в [docs/ADR-001.md](docs/ADR-001.md)):
 - **`android-app/`** - Android-приложение на чистой **Java** (XML-вёрстка, Fragments, ViewModel, Room 2.8.5, Retrofit, Glide, карта `osmdroid`, озвучка `TextToSpeech`).
 - **`backend/`** - сервер на **Java (Spring Boot)** + **PostgreSQL 17 с PostGIS 3.7** в Docker. Нужен для базы мест с переводами и как безопасный прокси для расчёта пешеходных маршрутов (чтобы не хранить API-ключ в телефоне).
 - **`data/`** - таблица проверенных источников и лицензий ([data/sources.csv](data/sources.csv)), материалы привязки QGIS.
