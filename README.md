@@ -32,7 +32,7 @@
 - Почему пишем на Java и osmdroid: [docs/ADR-001.md](docs/ADR-001.md)
 - Макеты экранов и Figma: [docs/MOCKUPS.md](docs/MOCKUPS.md)
 - Как работаем с доской и Git: [docs/ROADMAP_GUIDE.md](docs/ROADMAP_GUIDE.md)
-- Текущие релизы (точки сохранения): [Releases](../../releases) *(первый релиз `v0.1-foundation`)*
+- Текущие релизы (точки сохранения): [Releases](../../releases)
 
 ---
 
