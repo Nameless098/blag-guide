@@ -18,3 +18,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+
+jwt:
+  secret: ${JWT_SECRET:blag-guide-dev-jwt-secret-key-change-in-prod-minimum-32-bytes}
+  expiration-ms: ${JWT_EXPIRATION_MS:604800000}
