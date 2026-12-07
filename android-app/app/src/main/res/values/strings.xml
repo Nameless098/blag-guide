@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">BlagGuide</string>
+    <string name="old_map_title">Старая карта</string>
+    <string name="old_map_range">1910–2026</string>
+    <string name="year_1910">1910</string>
+    <string name="year_2026">2026</string>
 </resources>
