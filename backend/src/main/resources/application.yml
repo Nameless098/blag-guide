@@ -22,3 +22,11 @@ spring:
 jwt:
   secret: ${JWT_SECRET:blag-guide-dev-jwt-secret-key-change-in-prod-minimum-32-bytes}
   expiration-ms: ${JWT_EXPIRATION_MS:604800000}
+
+ors:
+  api-key: ${ORS_API_KEY:}
+  base-url: ${ORS_BASE_URL:https://api.heigit.org/openrouteservice}
+  connect-timeout-ms: 5000
+  read-timeout-ms: 10000
+  max-waypoints: 20
+  rate-limit-per-minute: 30
