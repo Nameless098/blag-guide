@@ -48,6 +48,6 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
     // Загрузка фото (Glide)
     implementation("com.github.bumptech.glide:glide:5.0.10")
-    // Карта OpenStreetMap (osmdroid)
-    implementation("org.osmdroid:osmdroid-android:6.1.20")
+    // Векторная карта MapLibre Native (вместо osmdroid)
+    implementation("org.maplibre.gl:android-sdk:13.0.1")
 }
