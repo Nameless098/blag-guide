@@ -1,20 +1,19 @@
 package com.blagguide.app.data;
 
 import android.content.Context;
+import android.location.Location;
 import android.os.Handler;
 import android.os.Looper;
 
 import com.blagguide.app.data.local.AppDatabase;
 import com.blagguide.app.data.local.CategoryEntity;
+import com.blagguide.app.data.local.LocalCatalogLoader;
 import com.blagguide.app.data.local.PlaceEntity;
-import com.blagguide.app.data.remote.ApiService;
-import com.blagguide.app.data.remote.RetrofitClient;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class PlaceRepository {
 
@@ -28,119 +27,126 @@ public class PlaceRepository {
         void onError(String message);
     }
 
+    private final Context appContext;
     private final AppDatabase db;
-    private final ApiService api;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public PlaceRepository(Context context) {
-        db = AppDatabase.getInstance(context);
-        api = RetrofitClient.getApiService(context);
+        this.appContext = context.getApplicationContext();
+        this.db = AppDatabase.getInstance(this.appContext);
     }
 
     public void loadPlaces(final PlacesCallback callback) {
-        api.getPlaces(null, null).enqueue(new Callback<List<PlaceEntity>>() {
-            @Override
-            public void onResponse(Call<List<PlaceEntity>> call, Response<List<PlaceEntity>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    final List<PlaceEntity> serverPlaces = response.body();
-
-                    new Thread(new Runnable() {
-                        @Override
-                        public void run() {
-                            // Не затираем историю места, если она уже была сохранена в телефоне
-                            for (int i = 0; i < serverPlaces.size(); i++) {
-                                PlaceEntity item = serverPlaces.get(i);
-                                PlaceEntity old = db.placeDao().getPlaceById(item.getId());
-                                if (old != null && item.getHistoryText() == null) {
-                                    item.setHistoryText(old.getHistoryText());
-                                }
-                            }
-                            db.placeDao().insertPlaces(serverPlaces);
-
-                            mainHandler.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    callback.onLoaded(serverPlaces, false);
-                                }
-                            });
-                        }
-                    }).start();
-                } else {
-                    loadPlacesFromCache(callback, "Ошибка сервера: " + response.code());
-                }
-            }
-
-            @Override
-            public void onFailure(Call<List<PlaceEntity>> call, Throwable t) {
-                loadPlacesFromCache(callback, "Нет связи с сервером: " + t.getMessage());
-            }
-        });
-    }
-
-    public void loadCategories(final CategoriesCallback callback) {
-        api.getCategories().enqueue(new Callback<List<CategoryEntity>>() {
-            @Override
-            public void onResponse(Call<List<CategoryEntity>> call, Response<List<CategoryEntity>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    final List<CategoryEntity> serverCategories = response.body();
-                    new Thread(new Runnable() {
-                        @Override
-                        public void run() {
-                            db.placeDao().insertCategories(serverCategories);
-                            mainHandler.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    callback.onLoaded(serverCategories, false);
-                                }
-                            });
-                        }
-                    }).start();
-                } else {
-                    loadCategoriesFromCache(callback, "Ошибка сервера: " + response.code());
-                }
-            }
-
-            @Override
-            public void onFailure(Call<List<CategoryEntity>> call, Throwable t) {
-                loadCategoriesFromCache(callback, "Нет связи с сервером: " + t.getMessage());
-            }
-        });
-    }
-
-    private void loadPlacesFromCache(final PlacesCallback callback, final String errorReason) {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final List<PlaceEntity> cached = db.placeDao().getAllPlaces();
-                mainHandler.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (cached != null && !cached.isEmpty()) {
-                            callback.onLoaded(cached, true);
-                        } else {
-                            callback.onError(errorReason);
+                try {
+                    LocalCatalogLoader.ensureSeeded(appContext, db);
+                    final List<PlaceEntity> places = db.placeDao().getAllPlaces();
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (places != null && !places.isEmpty()) {
+                                callback.onLoaded(places, false);
+                            } else {
+                                callback.onError("Локальный каталог мест пуст");
+                            }
                         }
-                    }
-                });
+                    });
+                } catch (final Exception ex) {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            callback.onError("Ошибка чтения локальной БД: " + ex.getMessage());
+                        }
+                    });
+                }
             }
         }).start();
     }
 
-    private void loadCategoriesFromCache(final CategoriesCallback callback, final String errorReason) {
+    public void loadCategories(final CategoriesCallback callback) {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final List<CategoryEntity> cached = db.placeDao().getAllCategories();
-                mainHandler.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (cached != null && !cached.isEmpty()) {
-                            callback.onLoaded(cached, true);
-                        } else {
-                            callback.onError(errorReason);
+                try {
+                    LocalCatalogLoader.ensureSeeded(appContext, db);
+                    final List<CategoryEntity> categories = db.placeDao().getAllCategories();
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (categories != null && !categories.isEmpty()) {
+                                callback.onLoaded(categories, false);
+                            } else {
+                                callback.onError("Локальный список категорий пуст");
+                            }
+                        }
+                    });
+                } catch (final Exception ex) {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            callback.onError("Ошибка чтения локальной БД: " + ex.getMessage());
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    public void loadNearbyPlaces(
+            final double lat,
+            final double lon,
+            final double radiusMeters,
+            final PlacesCallback callback
+    ) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    LocalCatalogLoader.ensureSeeded(appContext, db);
+                    List<PlaceEntity> all = db.placeDao().getAllPlaces();
+                    final List<PlaceEntity> nearby = new ArrayList<>();
+                    float[] results = new float[1];
+
+                    if (all != null) {
+                        for (PlaceEntity place : all) {
+                            Location.distanceBetween(
+                                    lat, lon,
+                                    place.getLatitude(), place.getLongitude(),
+                                    results
+                            );
+                            double dist = Math.round(results[0] * 10.0) / 10.0;
+                            if (dist <= radiusMeters) {
+                                place.setDistanceMeters(dist);
+                                nearby.add(place);
+                            }
                         }
                     }
-                });
+
+                    Collections.sort(nearby, new Comparator<PlaceEntity>() {
+                        @Override
+                        public int compare(PlaceEntity a, PlaceEntity b) {
+                            double da = a.getDistanceMeters() != null ? a.getDistanceMeters() : Double.MAX_VALUE;
+                            double dbVal = b.getDistanceMeters() != null ? b.getDistanceMeters() : Double.MAX_VALUE;
+                            return Double.compare(da, dbVal);
+                        }
+                    });
+
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            callback.onLoaded(nearby, false);
+                        }
+                    });
+                } catch (final Exception ex) {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            callback.onError("Ошибка геопоиска: " + ex.getMessage());
+                        }
+                    });
+                }
             }
         }).start();
     }

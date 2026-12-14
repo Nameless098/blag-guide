@@ -3,17 +3,63 @@ package com.blagguide.app.data.local;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
 public class PrefsManager {
 
     private static final String PREFS_NAME = "blag_guide_prefs";
     private static final String KEY_TOKEN = "auth_token";
     private static final String KEY_USERNAME = "username";
     private static final String KEY_LANGUAGE = "app_language";
+    private static final String KEY_USER_HASH_PREFIX = "local_user_hash_";
 
     private final SharedPreferences prefs;
 
     public PrefsManager(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        ensureDefaultUser();
+    }
+
+    private void ensureDefaultUser() {
+        String key = KEY_USER_HASH_PREFIX + "Dmitrid";
+        if (!prefs.contains(key)) {
+            prefs.edit().putString(key, sha256("123456")).apply();
+        }
+    }
+
+    public boolean registerLocal(String username, String password) {
+        String key = KEY_USER_HASH_PREFIX + username;
+        if (prefs.contains(key)) {
+            return false;
+        }
+        prefs.edit().putString(key, sha256(password)).apply();
+        saveAuth("local-token-" + username, username);
+        return true;
+    }
+
+    public boolean loginLocal(String username, String password) {
+        String key = KEY_USER_HASH_PREFIX + username;
+        String storedHash = prefs.getString(key, null);
+        if (storedHash == null || !storedHash.equals(sha256(password))) {
+            return false;
+        }
+        saveAuth("local-token-" + username, username);
+        return true;
+    }
+
+    private String sha256(String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception ex) {
+            return input;
+        }
     }
 
     public void saveAuth(String token, String username) {

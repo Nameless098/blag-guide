@@ -16,18 +16,8 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.blagguide.app.R;
 import com.blagguide.app.data.local.PrefsManager;
-import com.blagguide.app.data.remote.ApiService;
-import com.blagguide.app.data.remote.RetrofitClient;
-import com.blagguide.app.model.AuthRequest;
-import com.blagguide.app.model.AuthResponse;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
-
-import org.json.JSONObject;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class AuthActivity extends AppCompatActivity {
 
@@ -42,7 +32,6 @@ public class AuthActivity extends AppCompatActivity {
 
     private boolean isRegisterMode = false;
     private PrefsManager prefsManager;
-    private ApiService apiService;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,7 +46,6 @@ public class AuthActivity extends AppCompatActivity {
         });
 
         prefsManager = new PrefsManager(this);
-        apiService = RetrofitClient.getApiService(this);
 
         ImageButton btnBack = findViewById(R.id.btn_auth_back);
         tabLogin = findViewById(R.id.tab_login);
@@ -152,46 +140,25 @@ public class AuthActivity extends AppCompatActivity {
         }
 
         setLoading(true);
-        AuthRequest request = new AuthRequest(username, password);
-        Call<AuthResponse> call = isRegisterMode
-                ? apiService.register(request)
-                : apiService.login(request);
-
-        call.enqueue(new Callback<AuthResponse>() {
-            @Override
-            public void onResponse(Call<AuthResponse> call, Response<AuthResponse> response) {
-                setLoading(false);
-                if (response.isSuccessful() && response.body() != null) {
-                    AuthResponse body = response.body();
-                    String savedName = body.getUser() != null ? body.getUser().getUsername() : username;
-                    prefsManager.saveAuth(body.getToken(), savedName);
-                    Toast.makeText(AuthActivity.this, "Добро пожаловать, " + savedName + "!", Toast.LENGTH_SHORT).show();
-                    finish();
-                } else {
-                    showError(parseErrorMessage(response));
-                }
+        if (isRegisterMode) {
+            boolean created = prefsManager.registerLocal(username, password);
+            setLoading(false);
+            if (created) {
+                Toast.makeText(AuthActivity.this, "Добро пожаловать, " + username + "!", Toast.LENGTH_SHORT).show();
+                finish();
+            } else {
+                showError("Пользователь с таким логином уже существует");
             }
-
-            @Override
-            public void onFailure(Call<AuthResponse> call, Throwable t) {
-                setLoading(false);
-                showError("Нет связи с сервером: " + t.getMessage());
+        } else {
+            boolean ok = prefsManager.loginLocal(username, password);
+            setLoading(false);
+            if (ok) {
+                Toast.makeText(AuthActivity.this, "Добро пожаловать, " + username + "!", Toast.LENGTH_SHORT).show();
+                finish();
+            } else {
+                showError("Неверный логин или пароль");
             }
-        });
-    }
-
-    private String parseErrorMessage(Response<?> response) {
-        try {
-            if (response.errorBody() != null) {
-                String json = response.errorBody().string();
-                JSONObject obj = new JSONObject(json);
-                if (obj.has("error")) {
-                    return obj.getString("error");
-                }
-            }
-        } catch (Exception ignored) {
         }
-        return "Ошибка сервера (" + response.code() + ")";
     }
 
     private void showError(String text) {
