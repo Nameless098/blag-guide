@@ -27,6 +27,7 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.SharedPreferences;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -40,7 +41,12 @@ import com.blagguide.app.R;
 import com.blagguide.app.data.PlaceRepository;
 import com.blagguide.app.data.local.CategoryEntity;
 import com.blagguide.app.data.local.PlaceEntity;
+import com.blagguide.app.ui.common.NoGpsDialogFragment;
+import com.blagguide.app.ui.common.NoNetworkDialogFragment;
+import com.blagguide.app.ui.start.StartActivity;
+import com.blagguide.app.util.NetworkUtils;
 import com.bumptech.glide.Glide;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
@@ -87,6 +93,12 @@ public class MapFragment extends Fragment {
     private static final String PLACES_LAYER_ID = "places-layer";
     private static final String PIN_ICON_ID = "place-pin-icon";
 
+    private static final String MANUAL_START_SOURCE_ID = "manual-start-source";
+    private static final String MANUAL_START_LAYER_ID = "manual-start-layer";
+    private static final String MANUAL_START_ICON_ID = "manual-start-pin-icon";
+    private static final String KEY_MANUAL_START_LAT = "manual_start_lat";
+    private static final String KEY_MANUAL_START_LON = "manual_start_lon";
+
     private static final double NORTH_LAT = 50.2735;
     private static final double SOUTH_LAT = 50.2445;
     private static final double WEST_LON  = 127.5030;
@@ -120,14 +132,23 @@ public class MapFragment extends Fragment {
     private LocationManager locationManager;
     private LocationListener pendingGpsListener;
 
+    private GeoJsonSource manualStartSource;
+    private LatLng manualStartPoint = null;
+    private boolean isSelectingManualStart = false;
+    private boolean hasShownNoGpsPrompt = false;
+    private boolean hasShownNoNetworkPrompt = false;
+
+    private MaterialCardView cardOutOfMapBanner;
+    private MaterialCardView cardManualStartBanner;
+
     private final ActivityResultLauncher<String[]> locationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
-                if (hasLocationPermission() && loadedStyle != null) {
-                    enableLocationComponent(loadedStyle);
+                if (hasLocationPermission() && isLocationEnabled()) {
+                    if (loadedStyle != null) {
+                        enableLocationComponent(loadedStyle);
+                    }
                 } else {
-                    Toast.makeText(requireContext(),
-                            "Доступ к GPS не выдан. Можно смотреть карту без геолокации.",
-                            Toast.LENGTH_SHORT).show();
+                    showNoGpsDialog();
                 }
             });
 
@@ -153,6 +174,10 @@ public class MapFragment extends Fragment {
         tvSheetTitle = view.findViewById(R.id.tv_sheet_title);
         tvSheetSubtitle = view.findViewById(R.id.tv_sheet_subtitle);
         btnSheetDetails = view.findViewById(R.id.btn_sheet_details);
+        cardOutOfMapBanner = view.findViewById(R.id.card_out_of_map_banner);
+        cardManualStartBanner = view.findViewById(R.id.card_manual_start_banner);
+        setupOutOfMapBanner(view);
+        setupManualStartBanner(view);
 
         repository = new PlaceRepository(ctx);
         locationManager = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
@@ -172,6 +197,11 @@ public class MapFragment extends Fragment {
                         .zoom(14.0)
                         .build();
                 map.setCameraPosition(startPosition);
+                map.addOnCameraIdleListener(() -> checkOutOfHistoricalBounds());
+
+                if (!NetworkUtils.isNetworkAvailable(ctx)) {
+                    showNoNetworkDialog();
+                }
 
                 map.setStyle(STYLE_URL, new Style.OnStyleLoaded() {
                     @Override
@@ -179,9 +209,10 @@ public class MapFragment extends Fragment {
                         if (!isAdded() || mapView == null) return;
                         loadedStyle = style;
 
-                        // Сначала старая карта, потом сверху метки мест и GPS
+                        // Сначала старая карта, потом сверху метки мест, ручной старт и GPS
                         addHistoricalLayer(ctx, style);
                         setupPlacesLayer(ctx, style);
+                        setupManualStartLayer(ctx, style);
                         setupMapClickListener(map);
                         setupLocationOrAsk(style);
 
@@ -196,6 +227,7 @@ public class MapFragment extends Fragment {
 
     private void setupHistoricalControls() {
         switchHistorical.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            checkOutOfHistoricalBounds();
             seekBarOpacity.setEnabled(isChecked);
             seekBarOpacity.setAlpha(isChecked ? 1.0f : 0.4f);
             if (historicalLayer != null) {
@@ -252,6 +284,11 @@ public class MapFragment extends Fragment {
                 } else {
                     requestSingleGpsFix(true);
                     Toast.makeText(requireContext(), "Ищем GPS-координаты...", Toast.LENGTH_SHORT).show();
+                }
+
+                if (!hasLocationPermission() || !isLocationEnabled()) {
+                    showNoGpsDialog();
+                    return;
                 }
             }
         });
@@ -326,6 +363,11 @@ public class MapFragment extends Fragment {
         map.addOnMapClickListener(new MapLibreMap.OnMapClickListener() {
             @Override
             public boolean onMapClick(@NonNull LatLng point) {
+                if (isSelectingManualStart) {
+                    saveAndShowManualStart(point);
+                    return true;
+                }
+
                 PointF screenPoint = map.getProjection().toScreenLocation(point);
                 List<Feature> features = map.queryRenderedFeatures(screenPoint, PLACES_LAYER_ID);
 
@@ -492,16 +534,31 @@ public class MapFragment extends Fragment {
 
     @Nullable
     private String getFormattedDistance(double placeLat, double placeLon) {
-        if (mapLibreMap == null || !hasLocationPermission()) return null;
-        LocationComponent lc = mapLibreMap.getLocationComponent();
-        Location userLoc = lc.isLocationComponentActivated() ? lc.getLastKnownLocation() : null;
-        if (userLoc == null) {
-            userLoc = getBestLastKnownLocation();
+        if (mapLibreMap == null) return null;
+
+        Location userLoc = null;
+        if (hasLocationPermission()) {
+            LocationComponent lc = mapLibreMap.getLocationComponent();
+            userLoc = lc.isLocationComponentActivated() ? lc.getLastKnownLocation() : null;
+            if (userLoc == null) {
+                userLoc = getBestLastKnownLocation();
+            }
         }
-        if (userLoc == null) return null;
+
+        double startLat;
+        double startLon;
+        if (userLoc != null) {
+            startLat = userLoc.getLatitude();
+            startLon = userLoc.getLongitude();
+        } else if (manualStartPoint != null) {
+            startLat = manualStartPoint.getLatitude();
+            startLon = manualStartPoint.getLongitude();
+        } else {
+            return null;
+        }
 
         float[] results = new float[1];
-        Location.distanceBetween(userLoc.getLatitude(), userLoc.getLongitude(), placeLat, placeLon, results);
+        Location.distanceBetween(startLat, startLon, placeLat, placeLon, results);
         float meters = results[0];
 
         if (meters < 1000f) {
@@ -524,10 +581,15 @@ public class MapFragment extends Fragment {
     }
 
     private void setupLocationOrAsk(Style style) {
-        if (hasLocationPermission()) {
+        if (hasLocationPermission() && isLocationEnabled()) {
             enableLocationComponent(style);
-        } else {
-            requestLocationPermissions();
+        } else if (!hasShownNoGpsPrompt) {
+            hasShownNoGpsPrompt = true;
+            if (!hasLocationPermission()) {
+                requestLocationPermissions();
+            } else {
+                showNoGpsDialog();
+            }
         }
     }
 
@@ -688,6 +750,161 @@ public class MapFragment extends Fragment {
             source.recycle();
         }
         return rotated;
+    }
+
+    private boolean isLocationEnabled() {
+        if (locationManager == null) return false;
+        return locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                || locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+    }
+
+    private void showNoGpsDialog() {
+        if (!isAdded()) return;
+        NoGpsDialogFragment dialog = NoGpsDialogFragment.newInstance(hasLocationPermission());
+        dialog.setOnManualStartListener(() -> {
+            isSelectingManualStart = true;
+            cardManualStartBanner.setVisibility(View.VISIBLE);
+            bottomSheet.setVisibility(View.GONE);
+        });
+        dialog.show(getParentFragmentManager(), "no_gps_dialog");
+    }
+
+    private void showNoNetworkDialog() {
+        if (!isAdded() || hasShownNoNetworkPrompt) return;
+        hasShownNoNetworkPrompt = true;
+        NoNetworkDialogFragment dialog = new NoNetworkDialogFragment();
+        dialog.setOnRetryListener(() -> {
+            hasShownNoNetworkPrompt = false;
+            if (mapLibreMap != null) {
+                mapLibreMap.setStyle(STYLE_URL, style -> {
+                    if (!isAdded() || mapView == null) return;
+                    loadedStyle = style;
+                    addHistoricalLayer(requireContext(), style);
+                    setupPlacesLayer(requireContext(), style);
+                    setupManualStartLayer(requireContext(), style);
+                    loadDataFromRepository();
+                });
+            }
+        });
+        dialog.show(getParentFragmentManager(), "no_network_dialog");
+    }
+
+    private void setupOutOfMapBanner(View view) {
+        MaterialButton btnCenter = view.findViewById(R.id.btn_return_to_center);
+        MaterialButton btn2026 = view.findViewById(R.id.btn_switch_to_2026);
+
+        btnCenter.setOnClickListener(v -> {
+            if (mapLibreMap != null) {
+                mapLibreMap.animateCamera(
+                        CameraUpdateFactory.newLatLngZoom(new LatLng(50.2567, 127.5216), 14.0)
+                );
+            }
+            cardOutOfMapBanner.setVisibility(View.GONE);
+        });
+
+        btn2026.setOnClickListener(v -> {
+            switchHistorical.setChecked(false);
+            cardOutOfMapBanner.setVisibility(View.GONE);
+        });
+    }
+
+    private void setupManualStartBanner(View view) {
+        MaterialButton btnCancel = view.findViewById(R.id.btn_cancel_manual_start);
+        btnCancel.setOnClickListener(v -> {
+            isSelectingManualStart = false;
+            cardManualStartBanner.setVisibility(View.GONE);
+        });
+    }
+
+    private void checkOutOfHistoricalBounds() {
+        if (cardOutOfMapBanner == null || mapLibreMap == null) return;
+        boolean historicalVisible = switchHistorical.isChecked() && seekBarOpacity.getProgress() < 100;
+        if (!historicalVisible) {
+            cardOutOfMapBanner.setVisibility(View.GONE);
+            return;
+        }
+        LatLng center = mapLibreMap.getCameraPosition().target;
+        if (center == null) return;
+
+        boolean outOfBounds = center.getLatitude() > NORTH_LAT
+                || center.getLatitude() < SOUTH_LAT
+                || center.getLongitude() > EAST_LON
+                || center.getLongitude() < WEST_LON;
+        cardOutOfMapBanner.setVisibility(outOfBounds ? View.VISIBLE : View.GONE);
+    }
+
+    private void setupManualStartLayer(Context ctx, Style style) {
+        Bitmap startBitmap = createColoredPinBitmap(ctx, R.color.color_success, R.drawable.ic_my_location);
+        style.addImage(MANUAL_START_ICON_ID, startBitmap);
+
+        manualStartSource = new GeoJsonSource(MANUAL_START_SOURCE_ID);
+        style.addSource(manualStartSource);
+
+        SymbolLayer manualStartLayer = new SymbolLayer(MANUAL_START_LAYER_ID, MANUAL_START_SOURCE_ID)
+                .withProperties(
+                        PropertyFactory.iconImage(MANUAL_START_ICON_ID),
+                        PropertyFactory.iconAllowOverlap(true),
+                        PropertyFactory.iconIgnorePlacement(true),
+                        PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM)
+                );
+        style.addLayer(manualStartLayer);
+
+        SharedPreferences prefs = ctx.getSharedPreferences(StartActivity.PREFS_NAME, Context.MODE_PRIVATE);
+        if (prefs.contains(KEY_MANUAL_START_LAT) && prefs.contains(KEY_MANUAL_START_LON)) {
+            double lat = Double.longBitsToDouble(prefs.getLong(KEY_MANUAL_START_LAT, 0L));
+            double lon = Double.longBitsToDouble(prefs.getLong(KEY_MANUAL_START_LON, 0L));
+            manualStartPoint = new LatLng(lat, lon);
+            updateManualStartMarker();
+        }
+    }
+
+    private void saveAndShowManualStart(LatLng point) {
+        manualStartPoint = point;
+        isSelectingManualStart = false;
+        cardManualStartBanner.setVisibility(View.GONE);
+
+        requireContext().getSharedPreferences(StartActivity.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(KEY_MANUAL_START_LAT, Double.doubleToRawLongBits(point.getLatitude()))
+                .putLong(KEY_MANUAL_START_LON, Double.doubleToRawLongBits(point.getLongitude()))
+                .apply();
+
+        updateManualStartMarker();
+        Toast.makeText(requireContext(), "Точка старта выбрана вручную", Toast.LENGTH_SHORT).show();
+    }
+
+    private void updateManualStartMarker() {
+        if (manualStartSource == null || manualStartPoint == null) return;
+        Feature feature = Feature.fromGeometry(
+                Point.fromLngLat(manualStartPoint.getLongitude(), manualStartPoint.getLatitude())
+        );
+        manualStartSource.setGeoJson(FeatureCollection.fromFeatures(new Feature[]{feature}));
+    }
+
+    private Bitmap createColoredPinBitmap(Context ctx, int colorResId, int iconResId) {
+        int sizePx = Math.round(38 * ctx.getResources().getDisplayMetrics().density);
+        Bitmap bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+
+        float center = sizePx / 2f;
+        float radius = sizePx / 2f - 4f;
+
+        Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        borderPaint.setColor(Color.WHITE);
+        canvas.drawCircle(center, center, radius + 3f, borderPaint);
+
+        Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fillPaint.setColor(ContextCompat.getColor(ctx, colorResId));
+        canvas.drawCircle(center, center, radius, fillPaint);
+
+        Drawable icon = ContextCompat.getDrawable(ctx, iconResId);
+        if (icon != null) {
+            int pad = Math.round(sizePx * 0.24f);
+            icon.setBounds(pad, pad, sizePx - pad, sizePx - pad);
+            icon.setTint(Color.WHITE);
+            icon.draw(canvas);
+        }
+        return bitmap;
     }
 
     @Override
