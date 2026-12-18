@@ -4,4 +4,32 @@
     <string name="old_map_range">1910–2026</string>
     <string name="year_1910">1910</string>
     <string name="year_2026">2026</string>
+
+    <!-- Экран старта -->
+    <string name="start_subtitle">Путеводитель по Благовещенску: маршруты за 1 день, старая карта 1910 года и работа офлайн</string>
+    <string name="start_gps_title">Доступ к геолокации</string>
+    <string name="start_gps_desc">Чтобы видеть себя на карте и отмечать посещённые места в радиусе 100 м</string>
+    <string name="start_btn_allow_gps">Разрешить геолокацию</string>
+    <string name="start_btn_skip">Пропустить</string>
+
+    <!-- Ошибки и ручной старт -->
+    <string name="out_of_map_title">Вы за границами карты 1910 г.</string>
+    <string name="out_of_map_desc">Исторический план охватывает только центр Благовещенска.</string>
+    <string name="btn_center_city">В центр города</string>
+    <string name="btn_map_2026">Карта 2026</string>
+
+    <string name="manual_start_hint">Коснитесь карты, чтобы выбрать точку старта</string>
+    <string name="btn_cancel">Отмена</string>
+
+    <string name="error_no_gps_header">Геолокация</string>
+    <string name="error_no_gps_title">Доступ к геолокации отключён</string>
+    <string name="error_no_gps_desc">Не удаётся определить вашу позицию. Выберите точку старта вручную или включите доступ в настройках.</string>
+    <string name="btn_manual_start">Выбрать старт вручную</string>
+    <string name="btn_open_settings">Открыть настройки</string>
+
+    <string name="error_no_network_header">Маршрут</string>
+    <string name="error_no_network_title">Нет подключения к интернету</string>
+    <string name="error_no_network_desc">Загрузка карты и построение пути недоступны. Каталог и сохранённые описания работают офлайн.</string>
+    <string name="btn_retry">Повторить</string>
+    <string name="btn_go_to_catalog">Перейти в каталог</string>
 </resources>
