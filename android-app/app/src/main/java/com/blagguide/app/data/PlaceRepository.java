@@ -22,6 +22,11 @@ public class PlaceRepository {
         void onError(String message);
     }
 
+    public interface PlaceCallback {
+        void onLoaded(PlaceEntity place);
+        void onError(String message);
+    }
+
     public interface CategoriesCallback {
         void onLoaded(List<CategoryEntity> categories, boolean fromCache);
         void onError(String message);
@@ -144,6 +149,35 @@ public class PlaceRepository {
                         @Override
                         public void run() {
                             callback.onError("Ошибка геопоиска: " + ex.getMessage());
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    public void loadPlaceById(final long placeId, final PlaceCallback callback) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    LocalCatalogLoader.ensureSeeded(appContext, db);
+                    final PlaceEntity place = db.placeDao().getPlaceById(placeId);
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (place != null) {
+                                callback.onLoaded(place);
+                            } else {
+                                callback.onError("Место не найдено");
+                            }
+                        }
+                    });
+                } catch (final Exception ex) {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            callback.onError("Ошибка чтения места: " + ex.getMessage());
                         }
                     });
                 }

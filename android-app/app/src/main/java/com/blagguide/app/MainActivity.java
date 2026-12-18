@@ -1,5 +1,6 @@
 package com.blagguide.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
@@ -17,6 +18,13 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends AppCompatActivity {
 
+    public static final String EXTRA_FOCUS_PLACE_ID = "extra_focus_place_id";
+    public static final String EXTRA_FOCUS_LAT = "extra_focus_lat";
+    public static final String EXTRA_FOCUS_LON = "extra_focus_lon";
+
+    private BottomNavigationView bottomNav;
+    private Bundle pendingMapArgs;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -29,14 +37,19 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
-        BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
+        bottomNav = findViewById(R.id.bottom_navigation);
         bottomNav.setOnItemSelectedListener(item -> {
             Fragment selected = null;
             int id = item.getItemId();
             if (id == R.id.nav_places) {
                 selected = new PlacesFragment();
             } else if (id == R.id.nav_map) {
-                selected = new MapFragment();
+                MapFragment mapFragment = new MapFragment();
+                if (pendingMapArgs != null) {
+                    mapFragment.setArguments(pendingMapArgs);
+                    pendingMapArgs = null;
+                }
+                selected = mapFragment;
             } else if (id == R.id.nav_routes) {
                 selected = new RoutesFragment();
             } else if (id == R.id.nav_profile) {
@@ -51,8 +64,47 @@ public class MainActivity extends AppCompatActivity {
             return true;
         });
 
+        if (handleFocusIntent(getIntent())) {
+            return;
+        }
+
         if (savedInstanceState == null) {
             bottomNav.setSelectedItemId(R.id.nav_places);
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleFocusIntent(intent);
+    }
+
+    private boolean handleFocusIntent(Intent intent) {
+        if (intent == null || !intent.hasExtra(EXTRA_FOCUS_PLACE_ID)) {
+            return false;
+        }
+        long placeId = intent.getLongExtra(EXTRA_FOCUS_PLACE_ID, -1L);
+        double lat = intent.getDoubleExtra(EXTRA_FOCUS_LAT, 50.2567);
+        double lon = intent.getDoubleExtra(EXTRA_FOCUS_LON, 127.5216);
+        intent.removeExtra(EXTRA_FOCUS_PLACE_ID);
+
+        Bundle args = new Bundle();
+        args.putLong(MapFragment.ARG_FOCUS_PLACE_ID, placeId);
+        args.putDouble(MapFragment.ARG_FOCUS_LAT, lat);
+        args.putDouble(MapFragment.ARG_FOCUS_LON, lon);
+
+        if (bottomNav.getSelectedItemId() == R.id.nav_map) {
+            MapFragment mapFragment = new MapFragment();
+            mapFragment.setArguments(args);
+            getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragment_container, mapFragment)
+                    .commit();
+        } else {
+            pendingMapArgs = args;
+            bottomNav.setSelectedItemId(R.id.nav_map);
+        }
+        return true;
     }
 }

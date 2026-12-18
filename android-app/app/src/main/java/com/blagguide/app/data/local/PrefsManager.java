@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.HashSet;
+import java.util.Set;
 
 public class PrefsManager {
 
@@ -95,5 +97,48 @@ public class PrefsManager {
 
     public String getLanguage() {
         return prefs.getString(KEY_LANGUAGE, "ru");
+    }
+
+    public boolean isFavorite(long placeId) {
+        return getIdSet("favorite_place_ids").contains(String.valueOf(placeId));
+    }
+
+    public boolean toggleFavorite(long placeId) {
+        Set<String> set = new HashSet<>(getIdSet("favorite_place_ids"));
+        String key = String.valueOf(placeId);
+        boolean added;
+        if (set.contains(key)) {
+            set.remove(key);
+            added = false;
+        } else {
+            set.add(key);
+            added = true;
+        }
+        prefs.edit().putStringSet("favorite_place_ids", set).apply();
+        return added;
+    }
+
+    public boolean isVisited(long placeId) {
+        return getIdSet("visited_place_ids").contains(String.valueOf(placeId));
+    }
+
+    public boolean toggleVisited(long placeId) {
+        Set<String> set = new HashSet<>(getIdSet("visited_place_ids"));
+        String key = String.valueOf(placeId);
+        boolean added;
+        if (set.contains(key)) {
+            set.remove(key);
+            added = false;
+        } else {
+            set.add(key);
+            added = true;
+        }
+        prefs.edit().putStringSet("visited_place_ids", set).apply();
+        return added;
+    }
+
+    private Set<String> getIdSet(String prefKey) {
+        Set<String> saved = prefs.getStringSet(prefKey, null);
+        return saved != null ? saved : new HashSet<>();
     }
 }
