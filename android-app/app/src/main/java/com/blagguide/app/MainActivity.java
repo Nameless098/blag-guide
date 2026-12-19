@@ -107,4 +107,10 @@ public class MainActivity extends AppCompatActivity {
         }
         return true;
     }
+
+    public void openPlacesCatalog() {
+        if (bottomNav != null) {
+            bottomNav.setSelectedItemId(R.id.nav_places);
+        }
+    }
 }
