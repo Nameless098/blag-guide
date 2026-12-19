@@ -1,0 +1,114 @@
+{
+  "categories": [
+    {
+      "id": 1,
+      "name": "Памятники",
+      "slug": "monuments",
+      "iconName": "ic_monument"
+    },
+    {
+      "id": 2,
+      "name": "Набережная",
+      "slug": "embankment",
+      "iconName": "ic_embankment"
+    },
+    {
+      "id": 3,
+      "name": "Музеи",
+      "slug": "museums",
+      "iconName": "ic_museum"
+    }
+  ],
+  "places": [
+    {
+      "id": 1,
+      "categoryId": 1,
+      "categoryName": "Памятники",
+      "categorySlug": "monuments",
+      "name": "Триумфальная арка",
+      "shortDescription": "Воссозданная арка 1891 года на площади Победы, один из главных символов Благовещенска.",
+      "historyText": "Первоначально возведена в 1891 году к приезду цесаревича Николая Александровича. Разрушена в советское время и воссоздана в 2005 году по архивным чертежам.",
+      "address": "пл. Победы / ул. Краснофлотская",
+      "latitude": 50.2569,
+      "longitude": 127.5301,
+      "mainPhotoUrl": null,
+      "historicalPhotoUrl": null,
+      "historicalYear": 1891
+    },
+    {
+      "id": 2,
+      "categoryId": 2,
+      "categoryName": "Набережная",
+      "categorySlug": "embankment",
+      "name": "Набережная реки Амур",
+      "shortDescription": "Прогулочная набережная вдоль пограничной реки Амур с видом на китайский город Хэйхэ.",
+      "historyText": "Исторический фасад Благовещенска, сформировавшийся в конце XIX — начале XX века. Здесь расположены ротонда, памятники основателям города и пограничникам.",
+      "address": "ул. Краснофлотская",
+      "latitude": 50.2554,
+      "longitude": 127.5356,
+      "mainPhotoUrl": null,
+      "historicalPhotoUrl": null,
+      "historicalYear": 1910
+    },
+    {
+      "id": 3,
+      "categoryId": 3,
+      "categoryName": "Музеи",
+      "categorySlug": "museums",
+      "name": "Амурский областной краеведческий музей",
+      "shortDescription": "Один из старейших музеев Дальнего Востока в здании бывшего торгового дома «Кунст и Альберс».",
+      "historyText": "Музей основан в 1891 году. Ныне располагается в памятнике архитектуры начала XX века, построенном немецкими купцами Кунстом и Альберсом.",
+      "address": "ул. Ленина, 165",
+      "latitude": 50.2586,
+      "longitude": 127.5364,
+      "mainPhotoUrl": null,
+      "historicalPhotoUrl": null,
+      "historicalYear": 1905
+    },
+    {
+      "id": 4,
+      "categoryId": 1,
+      "categoryName": "Памятники",
+      "categorySlug": "monuments",
+      "name": "Площадь Победы",
+      "shortDescription": "Мемориальный комплекс и главная историческая площадь у набережной Амура.",
+      "historyText": "Площадь с мемориалом воинам-амурцам, павшим в годы Великой Отечественной войны, и выходом к Триумфальной арке.",
+      "address": "пл. Победы",
+      "latitude": 50.2563,
+      "longitude": 127.5269,
+      "mainPhotoUrl": null,
+      "historicalPhotoUrl": null,
+      "historicalYear": null
+    },
+    {
+      "id": 5,
+      "categoryId": 1,
+      "categoryName": "Памятники",
+      "categorySlug": "monuments",
+      "name": "Памятник Н. Н. Муравьёву-Амурскому",
+      "shortDescription": "Памятник генерал-губернатору Восточной Сибири и основателю Благовещенска.",
+      "historyText": "Установлен на набережной Амура в честь графа Николая Николаевича Муравьёва-Амурского, подписавшего Айгунский договор 1858 года.",
+      "address": "ул. Краснофлотская, набережная Амура",
+      "latitude": 50.2557,
+      "longitude": 127.5322,
+      "mainPhotoUrl": null,
+      "historicalPhotoUrl": null,
+      "historicalYear": 1858
+    },
+    {
+      "id": 6,
+      "categoryId": 3,
+      "categoryName": "Музеи",
+      "categorySlug": "museums",
+      "name": "Центр эстетического воспитания (бывш. «Чурин и Ко»)",
+      "shortDescription": "Памятник архитектуры начала XX века, бывший универсальный магазин торгового дома «И. Я. Чурин и Ко».",
+      "historyText": "Здание построено в 1897 году в стиле эклектики и являлось одним из крупнейших торговых центров Приамурья дореволюционного периода.",
+      "address": "пер. Святителя Иннокентия, 4",
+      "latitude": 50.2579,
+      "longitude": 127.5410,
+      "mainPhotoUrl": null,
+      "historicalPhotoUrl": null,
+      "historicalYear": 1897
+    }
+  ]
+}
