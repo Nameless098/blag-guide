@@ -3,6 +3,7 @@ package com.blagguide.app.ui.map;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
@@ -33,7 +34,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
@@ -41,6 +41,7 @@ import com.blagguide.app.R;
 import com.blagguide.app.data.PlaceRepository;
 import com.blagguide.app.data.local.CategoryEntity;
 import com.blagguide.app.data.local.PlaceEntity;
+import com.blagguide.app.ui.places.PlaceDetailActivity;
 import com.blagguide.app.ui.common.NoGpsDialogFragment;
 import com.blagguide.app.ui.common.NoNetworkDialogFragment;
 import com.blagguide.app.ui.start.StartActivity;
@@ -82,6 +83,10 @@ import java.util.List;
 import java.util.Locale;
 
 public class MapFragment extends Fragment {
+
+    public static final String ARG_FOCUS_PLACE_ID = "arg_focus_place_id";
+    public static final String ARG_FOCUS_LAT = "arg_focus_lat";
+    public static final String ARG_FOCUS_LON = "arg_focus_lon";
 
     private static final String STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
     private static final String SERVER_ORIGIN = "https://blagovguide.duckdns.org";
@@ -299,19 +304,9 @@ public class MapFragment extends Fragment {
             @Override
             public void onClick(View v) {
                 if (selectedPlace == null) return;
-                // TODO: после закрытия задачи #13 открывать экран карточки места
-                String info = "";
-                if (selectedPlace.getAddress() != null) {
-                    info += "Адрес: " + selectedPlace.getAddress() + "\n\n";
-                }
-                if (selectedPlace.getShortDescription() != null) {
-                    info += selectedPlace.getShortDescription();
-                }
-                new AlertDialog.Builder(requireContext())
-                        .setTitle(selectedPlace.getName())
-                        .setMessage(info.trim())
-                        .setPositiveButton("Закрыть", null)
-                        .show();
+                Intent intent = new Intent(requireContext(), PlaceDetailActivity.class);
+                intent.putExtra(PlaceDetailActivity.EXTRA_PLACE_ID, selectedPlace.getId());
+                startActivity(intent);
             }
         });
     }
@@ -410,6 +405,7 @@ public class MapFragment extends Fragment {
                 allPlaces.clear();
                 allPlaces.addAll(places);
                 updateMapMarkers();
+                applyFocusFromArguments();
             }
 
             @Override
@@ -530,6 +526,23 @@ public class MapFragment extends Fragment {
         }
 
         bottomSheet.setVisibility(View.VISIBLE);
+    }
+
+    private void applyFocusFromArguments() {
+        Bundle args = getArguments();
+        if (args == null || !args.containsKey(ARG_FOCUS_PLACE_ID)) return;
+
+        long placeId = args.getLong(ARG_FOCUS_PLACE_ID, -1L);
+        double lat = args.getDouble(ARG_FOCUS_LAT, 50.2567);
+        double lon = args.getDouble(ARG_FOCUS_LON, 127.5216);
+        args.remove(ARG_FOCUS_PLACE_ID);
+
+        if (mapLibreMap != null) {
+            mapLibreMap.animateCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(lat, lon), 16.0));
+        }
+        if (placeId > 0) {
+            showPlaceBottomSheet(placeId);
+        }
     }
 
     @Nullable
